@@ -1,9 +1,9 @@
 import './App.css';
 import React, { useEffect, useState } from 'react';
-import { getOwnedGames } from './services/steamApi';
+import { getOwnedGames, getStatsForGame } from './services/steamApi';
 
 function App() {
-  const [ownedGames, setOwnedGames] = useState([]);
+  const [ownedGames, setGames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -11,13 +11,27 @@ function App() {
     async function fetchGames() {
       try {
         setIsLoading(true);
+
         const gamesList = await getOwnedGames();
 
-        if(gamesList) {
-          setOwnedGames(gamesList);
-        } else {
+        if(!gamesList) {
           setError("Failed to load games data.");
+          return;
         }
+
+        const gamesWithStats = await Promise.all(
+          gamesList.map(async (game) => {
+            const stats = await getStatsForGame(game.appid);
+
+            return {
+              ...game,
+              stats,
+            };
+          })
+        );
+
+        setGames(gamesWithStats);
+
       } catch (err) {
         setError(err.message);
       } finally {
@@ -40,11 +54,20 @@ function App() {
     <div className="App" style={{ padding: '20px'}}>
       <h1>Owned Games Count: {ownedGames.length}</h1>
       <ul>
-        {ownedGames.map((game) => (
-          <li key={game.appid}>
-            Game ID: {game.appid} | Playtime: {Math.floor(game.playtime_forever / 60)} hours
-          </li>
-        ))}
+        {ownedGames.map((game) => {
+          //console.log(game.stats);
+
+          return (
+            <li key={game.appid}>
+              Game ID: {game.name} | Achievements: {game.stats?.playerstats?.gameName}
+              {game.stats && (
+                <div style={{ whiteSpace: "pre-wrap" }}>
+                  {JSON.stringify(game.stats, null, 2)}
+                </div>
+              )}
+            </li>
+          );
+          })}
       </ul>
     </div>
   );
